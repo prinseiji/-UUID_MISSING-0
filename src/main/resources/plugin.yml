@@ -1,0 +1,16 @@
+name: Stalker
+main: com.example.stalker.StalkerPlugin
+version: ${project.version}
+api-version: '${plugin.api}'
+depend: [BetterModel]
+description: A harmless ghost that watches, leaves signs and runs through players in caves.
+commands:
+  stalk:
+    description: Control the stalker
+    usage: /stalk <start|stop|trigger|list|reload> ...
+    aliases: [stalker]
+    permission: stalker.admin
+permissions:
+  stalker.admin:
+    description: Use /stalk
+    default: op

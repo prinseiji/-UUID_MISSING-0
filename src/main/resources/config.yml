@@ -1,0 +1,33 @@
+# BetterModel model id = file name (without .bbmodel) in plugins/BetterModel/models/
+model: stalker
+
+# Animation names exactly as they appear in Blockbench
+animations:
+  run: RUN
+  idle: STANDING_STILL
+
+fog:
+  chunks: 3            # how close the fog pulls in. 3 = thick, 4 = subtle, 0 = no fog
+
+# Auto mode (/stalk start <player>)
+director:
+  first-delay-seconds: 20
+  cooldown-min-seconds: 60
+  cooldown-max-seconds: 180
+  pool: [watcher, cave]          # behaviors auto mode may pick (watcher, cave, sign)
+
+watcher:
+  min-distance: 34
+  max-distance: 42
+  give-up-seconds: 25
+
+sign:
+  chance-after-spotted: 0.6      # chance a spotted watcher goes on to leave a sign
+  give-up-seconds: 150           # if the sign is never read, vanish after this long
+  keep-after-read-seconds: 300   # how long the sign stays once read
+  # Signs are used in order, per player. The last one repeats forever.
+  messages:
+    - "You see me."
+    - "No one will believe you."
+    - "You won't be alone anymore."
+    - "You will keep seeing me, yes?"
