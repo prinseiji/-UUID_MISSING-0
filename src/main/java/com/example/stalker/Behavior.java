@@ -2,6 +2,7 @@ package com.example.stalker;
 
 import org.bukkit.Location;
 import org.bukkit.entity.Husk;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Player;
 
 import java.util.UUID;
@@ -10,6 +11,7 @@ public abstract class Behavior {
     protected final StalkerPlugin plugin;
     protected final Player target;
     protected Husk mob;
+    protected TextDisplay nameTag;
     protected int ticks;
     private boolean announced;
 
@@ -43,6 +45,7 @@ public abstract class Behavior {
     /** Spawns the ghost and tells the admin if the model failed to attach (that's an invisible ghost). */
     protected Husk spawnGhost(Location loc) {
         Husk h = Util.spawnGhost(plugin, target, loc);
+        nameTag = Util.spawnNametag(plugin, target, loc);
         announce();
         if (!Models.has(h)) say("The model did NOT attach, so the ghost is invisible. See the console for the reason.");
         return h;
@@ -55,7 +58,17 @@ public abstract class Behavior {
         FakePlayer.join(plugin, target);
     }
 
+    /** Moves the ghost and its name tag together. */
+    protected void place(Location l) {
+        mob.teleport(l);
+        if (nameTag != null) nameTag.teleport(l.clone().add(0, plugin.getConfig().getDouble("ghost.nametag-height", 2.3), 0));
+    }
+
     void cleanup() {
+        if (nameTag != null) {
+            nameTag.remove();
+            nameTag = null;
+        }
         if (mob != null) {
             Models.forget(mob);
             mob.remove();

@@ -52,6 +52,13 @@ public final class Walk {
         return out;
     }
 
+    /** The locations from `n` back to the root (where the flood fill started), in that order. */
+    public static List<Location> chain(Node n) {
+        List<Location> out = new ArrayList<>();
+        for (Node c = n; c != null; c = c.parent()) out.add(c.loc());
+        return out;
+    }
+
     private static boolean open(World w, int x, int y, int z) {
         Block b = w.getBlockAt(x, y, z);
         return b.isPassable() && !b.isLiquid();

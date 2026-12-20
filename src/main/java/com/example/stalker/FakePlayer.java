@@ -27,6 +27,11 @@ public final class FakePlayer {
         if (!target.isOnline()) return;
         var cfg = pl.getConfig();
 
+        if (cfg.getBoolean("ghost.fake-tab-entry", true) && !tabAvailable()) {
+            pl.debugSay(tabBroken
+                    ? "no fake tab entry: it failed earlier, see the console."
+                    : "no fake tab entry: the PacketEvents plugin isn't installed on the server.", null);
+        }
         if (cfg.getBoolean("ghost.fake-tab-entry", true) && tabAvailable() && !tabEntries.containsKey(target.getUniqueId())) {
             UUID fake = UUID.randomUUID();
             try {

@@ -36,6 +36,12 @@ public class Watcher extends Behavior {
     boolean tick() {
         lastLoc = mob.getLocation();
         mob.lookAt(target);
+        double tooClose = plugin.getConfig().getDouble("watcher.vanish-distance", 8);
+        if (ticks > 10 && mob.getLocation().distanceSquared(target.getLocation()) < tooClose * tooClose) {
+            spotted = true;   // counts as noticed, so something may still get left where it stood
+            say("you walked up to it. Gone.");
+            return true;
+        }
         double angle = Util.angle(target, mob.getLocation().add(0, 1, 0));
 
         // "Spotted" = the crosshair is on it (a few ticks so a quick sweep across it doesn't count).

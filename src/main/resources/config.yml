@@ -10,7 +10,9 @@ animations:
 # The ghost poses as a player. All of this is only ever shown to the person being stalked.
 ghost:
   name: "[UUID_MISSING]"
-  show-nametag: true         # player-style name above its head (vanilla name tags show through walls)
+  show-nametag: true         # player-style name above its head
+  nametag-through-walls: false   # true = visible through blocks, like a real player's name
+  nametag-height: 2.3        # blocks above its feet
   fake-join-message: true    # "[UUID_MISSING] joined the game" when it appears
   fake-leave-message: true   # "... left the game" when it vanishes
   fake-tab-entry: true       # also listed in the tab list. Needs the PacketEvents plugin installed.
@@ -45,15 +47,16 @@ sounds:
 watcher:
   hover-leniency: 0.4    # how forgiving "crosshair on it" is, in blocks (it's thin and far away)
   hover-ticks: 3         # crosshair must stay on it this many ticks (20 = 1 second)
+  vanish-distance: 8     # it also vanishes if you walk this close to it
   max-distance: 34       # it tries this far first, then comes closer until it finds a spot you could see
   min-distance: 16
   give-up-seconds: 25
   prop-chance-after-spotted: 0.5   # chance something gets left where it stood, once you look away
 
 runner:
-  min-path: 10           # it starts at least this many blocks of walking away
-  max-path: 24
-  speed: 2.0             # 1.0 = normal mob walking speed
+  min-path: 8            # it starts this many blocks of running away at the closest...
+  max-path: 18           # ...and this many at the farthest
+  blocks-per-second: 12  # a sprinting player is about 5.6
 
 # "Props" are left behind while nobody is looking, and they STAY until you run /stalk cleanup.
 props:

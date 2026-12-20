@@ -6,24 +6,25 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * Starts out of sight (behind blocks if there are any), sprints at the player and runs straight through them.
- * Works anywhere there's floor to run on; spawn points come from the real walkable floor, so they're reachable.
+ *
+ * It does not use the game's mob pathfinding or physics. It follows a route over floor it knows is walkable
+ * and is moved along it at a fixed speed, so it can't get stuck in holes, wait on a collision, or give up.
  */
 public class Runner extends Behavior {
-    private Location through;
-    private Location playerStart;
+    private Location root;                       // where the player stood when the route was planned
     private List<Walk.Node> nodes;
+    private final ArrayDeque<Location> route = new ArrayDeque<>();
+    private Location pos;                        // where the ghost is, exactly
+    private double step;                         // blocks per tick
     private boolean passing;
-    private boolean moved;
-    private int passTicks;
-    private int pathFails;
-    private double speed;
-    private final List<Location> fallbacks = new ArrayList<>();
+    private int endTicks;
 
     Runner(StalkerPlugin plugin, Player target) { super(plugin, target); }
 
@@ -32,58 +33,73 @@ public class Runner extends Behavior {
     @Override
     boolean start() {
         var cfg = plugin.getConfig();
-        speed = cfg.getDouble("runner.speed", 2.0);
-        playerStart = target.getLocation();
-        Location here = Util.standable(playerStart);
+        step = cfg.getDouble("runner.blocks-per-second", 12) / 20.0;
+        int minPath = cfg.getInt("runner.min-path", 8);
+        int maxPath = Math.max(minPath, cfg.getInt("runner.max-path", 18));
+
+        Location here = Util.standable(target.getLocation());
         if (here == null) {
             why = "No solid ground under that player (flying, swimming or in a tiny gap?).";
             return false;
         }
-
-        nodes = Walk.reachable(here, cfg.getInt("runner.max-path", 24), 2500);
-        int minPath = cfg.getInt("runner.min-path", 10);
+        root = here;
+        nodes = Walk.reachable(here, maxPath + 8, 2500);
         Collections.shuffle(nodes);
 
         // score: 3 = hidden and ahead of the player, 2 = hidden, 1 = out of their view cone. Anything they'd see is skipped.
-        List<Cand> cands = new ArrayList<>();
+        Cand best = null;
         int looked = 0;
         for (Walk.Node n : nodes) {
-            if (n.steps() < minPath || n.loc().distanceSquared(playerStart) < 64) continue;
+            if (n.steps() < minPath || n.steps() > maxPath || n.loc().distanceSquared(here) < 36) continue;
             if (++looked > 300) break;
             boolean hid = Util.hidden(target, n.loc());
             boolean ahead = Util.angle(target, n.loc().clone().add(0, 1, 0)) < 80;
             int score = hid ? (ahead ? 3 : 2) : (!ahead ? 1 : 0);
-            if (score > 0) cands.add(new Cand(n, score));
+            if (score > 0 && (best == null || score > best.score())) best = new Cand(n, score);
+            if (best != null && best.score() == 3) break;
         }
-        cands.sort((a, b) -> b.score() - a.score());
-
-        if (cands.isEmpty()) {
+        if (best == null) {
             why = nodes.size() < 15
                     ? "Not enough open floor around that player to run on (needs a space ~10+ blocks long)."
                     : "Found floor, but every spot to start from is in the player's view. Try again in a moment.";
             return false;
         }
 
-        // The real ghost starts at the best spot. The next few are backups in case the game can't path from it.
-        Cand best = cands.get(0);
-        for (int i = 1; i < Math.min(6, cands.size()); i++) fallbacks.add(cands.get(i).node().loc());
-
-        mob = Util.spawnBare(plugin, target, best.node().loc());
+        pos = best.node().loc().clone();
+        mob = Util.spawnBare(plugin, target, pos);
+        mob.setAI(false);          // we move it ourselves
+        mob.setGravity(false);
+        nameTag = Util.spawnNametag(plugin, target, pos);
         if (!Models.attach(plugin, mob, target)) say("The model did NOT attach, so the ghost is invisible. See the console.");
         Models.play(mob, plugin.runAnim());
         announce();
-        through = pickThrough(nodes, playerStart, best.node().loc());
-        say("starts " + Util.describe(target, best.node().loc())
-                + (best.score() >= 2 ? ", hidden from you" : ", out of your view") + ". Listen for footsteps.");
+
+        plan(best.node(), here);
+        say("starts " + Util.describe(target, pos) + (best.score() >= 2 ? ", hidden from you" : ", out of your view")
+                + ", running " + Math.round(step * 20) + " blocks/second. Listen for footsteps.");
         return true;
     }
 
-    /** A spot a few blocks beyond the player, on the far side from where the ghost starts. */
-    private Location pickThrough(List<Walk.Node> nodes, Location pl, Location from) {
+    /** Route: from `from` to where the player stands, then on past them to a spot on the far side. */
+    private void plan(Walk.Node from, Location playerCell) {
+        route.clear();
+        List<Location> toPlayer = Walk.chain(from);                       // from ... player's cell
+        route.addAll(toPlayer.subList(1, toPlayer.size()));               // we already stand on the first one
+
+        Walk.Node through = pickThrough(nodes, playerCell, from.loc());
+        if (through != null) {
+            List<Location> out = Walk.chain(through);                     // through ... player's cell
+            Collections.reverse(out);                                     // player's cell ... through
+            route.addAll(out.subList(1, out.size()));
+        }
+    }
+
+    /** A spot 5-10 blocks beyond the player, on the far side from where the ghost starts. */
+    private Walk.Node pickThrough(List<Walk.Node> nodes, Location pl, Location from) {
         Vector approach = pl.toVector().subtract(from.toVector()).setY(0);
         if (approach.lengthSquared() < 0.01) return null;
         approach.normalize();
-        Location best = null;
+        Walk.Node best = null;
         double bestDot = 0.5;
         for (Walk.Node n : nodes) {
             double d = n.loc().distance(pl);
@@ -93,61 +109,82 @@ public class Runner extends Behavior {
             double dot = v.normalize().dot(approach);
             if (dot > bestDot) {
                 bestDot = dot;
-                best = n.loc();
+                best = n;
             }
         }
         return best;
     }
 
+    /** The player walked off: plan again from where the ghost is now. */
+    private void replan(Location pl) {
+        Location here = Util.standable(pl);
+        if (here == null) return;
+        List<Walk.Node> fresh = Walk.reachable(here, 30, 2500);
+        Walk.Node mine = null;
+        double closest = 9;   // must be within 3 blocks of where the ghost is
+        for (Walk.Node n : fresh) {
+            double d = n.loc().distanceSquared(pos);
+            if (d < closest) {
+                closest = d;
+                mine = n;
+            }
+        }
+        if (mine == null) return;   // too far from the new floor map: keep the old plan
+        nodes = fresh;
+        root = here;
+        plan(mine, here);
+    }
+
     @Override
     boolean tick() {
         Location pl = target.getLocation();
-        Location ml = mob.getLocation();
-        double d = ml.distance(pl);
+        if (ticks % 5 == 0) footstep(pos);
 
-        if (ticks % 5 == 0) footstep(ml);
-
-        if (!passing && d < 2.5) {
+        if (!passing && pos.distanceSquared(pl) < 6.25) {
             passing = true;
             say("reached you.");
-            if (through != null) mob.getPathfinder().moveTo(through, speed);
         }
-        if (passing) {
-            if (through == null) return ++passTicks > 10;   // nowhere to run on to: just fade after a moment
-            if (d > 7) return true;                         // it passed through, gone
-        }
+        if (!passing && ticks % 10 == 0 && pl.distanceSquared(root) > 9) replan(pl);
 
-        if (!moved) {
-            // A mob can't path until it's standing on the ground, which isn't true the tick it spawns. Retry a few times.
-            if (ticks >= 3 && ticks % 4 == 3) {
-                moved = mob.getPathfinder().moveTo(passing && through != null ? through : pl, speed);
-                if (!moved && ++pathFails >= 3) {
-                    if (fallbacks.isEmpty()) {
-                        say("couldn't find a path to you from any starting spot.");
-                        return true;
-                    }
-                    Location next = fallbacks.remove(0);
-                    mob.teleport(next);
-                    through = pickThrough(nodes, playerStart, next);
-                    pathFails = 0;
-                    say("no path from there, trying another spot.");
-                }
-            }
-        } else if (ticks % 10 == 1) {
-            // Re-path twice a second at most. Re-issuing every few ticks resets the path and makes it stutter.
-            mob.getPathfinder().moveTo(passing ? through : pl, speed);
-        }
+        advance();
 
-        if (ticks > 20 * 12) {
+        if (route.isEmpty()) return ++endTicks > 6;   // ran out of floor: gone a moment later
+        if (ticks > 20 * 10) {
             say("timed out.");
             return true;
         }
         return false;
     }
 
-    private void footstep(Location ml) {
-        Block floor = ml.clone().subtract(0, 0.5, 0).getBlock();
+    /** Moves the ghost `step` blocks along the route, facing the way it's going. */
+    private void advance() {
+        double left = step;
+        Vector heading = null;
+        while (left > 1.0E-6 && !route.isEmpty()) {
+            Location wp = route.peekFirst();
+            Vector to = wp.toVector().subtract(pos.toVector());
+            double len = to.length();
+            if (len <= left) {
+                pos = wp.clone();
+                left -= len;
+                route.pollFirst();
+                if (len > 1.0E-6) heading = to;
+            } else {
+                pos.add(to.clone().multiply(left / len));
+                heading = to;
+                left = 0;
+            }
+        }
+        if (heading == null) return;
+        Location l = pos.clone();
+        Vector flat = new Vector(heading.getX(), 0, heading.getZ());
+        if (flat.lengthSquared() > 1.0E-4) l.setDirection(flat);
+        place(l);
+    }
+
+    private void footstep(Location at) {
+        Block floor = at.clone().subtract(0, 0.5, 0).getBlock();
         Sound s = floor.getType().isAir() ? Sound.BLOCK_STONE_STEP : floor.getBlockData().getSoundGroup().getStepSound();
-        target.playSound(ml, s, 0.8f, 1f);
+        target.playSound(at, s, 0.8f, 1f);
     }
 }

@@ -42,6 +42,10 @@ public class StalkerPlugin extends JavaPlugin {
         }
         getServer().getPluginManager().registerEvents(new GhostListener(this), this);
 
+        getLogger().info(getServer().getPluginManager().isPluginEnabled("packetevents")
+                ? "PacketEvents found: fake tab-list entries are on."
+                : "PacketEvents is not installed: no fake tab-list entry (everything else still works).");
+
         for (Player p : Bukkit.getOnlinePlayers()) resume(p);   // e.g. after a /reload
     }
 

@@ -8,9 +8,11 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -205,6 +207,32 @@ public final class Util {
         return h;
     }
 
+    /**
+     * A player-style name tag. Minecraft never draws the name of an invisible mob, so this is a separate
+     * floating text that only the target (and test-mode admins) can see. Null if turned off in the config.
+     */
+    public static TextDisplay spawnNametag(StalkerPlugin plugin, Player target, Location at) {
+        var cfg = plugin.getConfig();
+        if (!cfg.getBoolean("ghost.show-nametag", true)) return null;
+        Location where = at.clone().add(0, cfg.getDouble("ghost.nametag-height", 2.3), 0);
+        TextDisplay tag = at.getWorld().spawn(where, TextDisplay.class, d -> {
+            d.text(Component.text(cfg.getString("ghost.name", "[UUID_MISSING]")));
+            d.setBillboard(Display.Billboard.CENTER);       // always faces the viewer
+            d.setDefaultBackground(true);                   // the same dark box a real name tag has
+            d.setSeeThrough(cfg.getBoolean("ghost.nametag-through-walls", false));
+            d.setShadowed(false);
+            d.setTeleportDuration(1);                       // glides instead of jumping when it moves
+            d.setPersistent(false);
+            d.setVisibleByDefault(false);
+        });
+        target.showEntity(plugin, tag);
+        for (UUID id : plugin.debugAdmins()) {
+            Player admin = Bukkit.getPlayer(id);
+            if (admin != null) admin.showEntity(plugin, tag);
+        }
+        return tag;
+    }
+
     /** Ghost without a model (used to test paths cheaply). */
     public static Husk spawnBare(StalkerPlugin plugin, Player target, Location loc) {
         Husk h = loc.getWorld().spawn(loc, Husk.class, e -> {
@@ -216,8 +244,6 @@ public final class Util {
             e.setPersistent(false);
             e.setCanPickupItems(false);
             e.setAdult();
-            e.customName(Component.text(plugin.getConfig().getString("ghost.name", "[UUID_MISSING]")));
-            e.setCustomNameVisible(plugin.getConfig().getBoolean("ghost.show-nametag", true));
             var dmg = e.getAttribute(Attribute.ATTACK_DAMAGE);
             if (dmg != null) dmg.setBaseValue(0);
             e.getPersistentDataContainer().set(plugin.ghostKey, PersistentDataType.BYTE, (byte) 1);

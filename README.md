@@ -7,8 +7,9 @@ Behaviors
 - **watcher**: stands far away, peeking out from behind a block when there is one. Put your crosshair on it and
   it vanishes with a sound; look away and it vanishes silently.
   Sometimes, once you look away, something is left where it stood.
-- **runner**: starts out of sight (behind blocks if there are any), sprints at you and runs straight through you.
-  Likelier underground, but works anywhere there's floor.
+- **runner**: starts 8-18 blocks away out of sight (behind blocks if there are any), sprints at you and runs
+  straight through you. It follows walkable floor directly instead of using the game's pathfinding, so it can't
+  get stuck in holes or stall. Likelier underground, but works anywhere there's floor.
 - **prop** (`sign` / `jukebox`): no ghost at all. When nobody is looking at the spot, a sign or a jukebox with
   disc 11 is simply there. They stay until `/stalk cleanup`.
 
@@ -33,7 +34,9 @@ Defaults are for Minecraft 26.1.x / Java 25. A 1.21.x setup is written in the co
 1. Install **BetterModel** on the server.
 2. Convert your model to **Generic Model** in Blockbench, set `STANDING_STILL` to Loop, and save it as
    `plugins/BetterModel/models/stalker.bbmodel`. Run `/bettermodel reload`.
-3. Make sure players receive BetterModel's generated resource pack. If the ghost looks like pink and black
+3. BetterModel's generated pack is `plugins/BetterModel/build.zip`. Players need it. For a quick test, download it
+   from your host's file manager and put it in `.minecraft/resourcepacks`. For real play the server must send it
+   (`resource-pack=` in `server.properties`, pointing at a direct download link). If the ghost looks like pink and black
    checkerboard cubes, the client doesn't have the pack. Quick test: put BetterModel's generated zip in your
    `.minecraft/resourcepacks` folder and enable it.
 4. Sounds: load `Stalker-sounds-pack.zip` as a resource pack (or copy its `assets/stalker` folder into the pack you
