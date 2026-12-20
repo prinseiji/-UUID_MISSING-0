@@ -22,8 +22,10 @@ public final class Models {
 
     static void init(StalkerPlugin pl) { plugin = pl; }
 
-    /** Puts the model on the ghost and hides it from everyone except `viewer`. */
-    public static void attach(StalkerPlugin pl, Husk ghost, Player viewer) {
+    public static boolean has(Husk ghost) { return trackers.containsKey(ghost.getUniqueId()); }
+
+    /** Puts the model on the ghost and hides it from everyone except `viewer` (and test-mode admins). */
+    public static boolean attach(StalkerPlugin pl, Husk ghost, Player viewer) {
         String id = pl.getConfig().getString("model", "stalker");
         EntityTracker tracker = BetterModel.model(id)
                 .map(r -> r.getOrCreate(BukkitAdapter.adapt(ghost)))
@@ -31,13 +33,16 @@ public final class Models {
         if (tracker == null) {
             pl.getLogger().warning("BetterModel has no model named '" + id + "'. Put " + id
                     + ".bbmodel in plugins/BetterModel/models/ and run /bettermodel reload.");
-            return;
+            return false;
         }
         trackers.put(ghost.getUniqueId(), tracker);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!p.equals(viewer)) tracker.hide(BukkitAdapter.adapt(p));
+            if (!p.equals(viewer) && !pl.debugAdmins().contains(p.getUniqueId())) {
+                tracker.hide(BukkitAdapter.adapt(p));
+            }
         }
         play(ghost, pl.idleAnim());
+        return true;
     }
 
     /** Idempotent: calling it with the animation that's already playing does nothing. */
@@ -52,6 +57,7 @@ public final class Models {
 
     /** Anyone joining while a ghost is out must not see it. */
     public static void hideFromJoiner(Player joiner) {
+        if (plugin.debugAdmins().contains(joiner.getUniqueId())) return;
         var viewer = BukkitAdapter.adapt(joiner);
         for (EntityTracker t : trackers.values()) t.hide(viewer);
     }

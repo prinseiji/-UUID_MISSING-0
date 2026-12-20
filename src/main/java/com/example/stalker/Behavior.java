@@ -1,16 +1,20 @@
 package com.example.stalker;
 
+import org.bukkit.Location;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
+
+import java.util.UUID;
 
 public abstract class Behavior {
     protected final StalkerPlugin plugin;
     protected final Player target;
     protected Husk mob;
     protected int ticks;
+    /** Who ran /stalk trigger. They get progress messages for this run. */
+    protected UUID observer;
     /** Shown to the admin when start() returns false. */
     protected String why = "Conditions weren't right. Try again or move somewhere else.";
-    private boolean fogged;
 
     Behavior(StalkerPlugin plugin, Player target) {
         this.plugin = plugin;
@@ -29,14 +33,16 @@ public abstract class Behavior {
         return mob != null && (mob.isDead() || !mob.isValid() || mob.getWorld() != target.getWorld());
     }
 
-    protected void fogOn() {
-        fogged = true;
-        Fog.on(plugin, target, plugin.getConfig().getInt("fog.chunks", 3));
+    /** Message to the admin who triggered this and to anyone in /stalk debug. Silent in normal use. */
+    protected void say(String msg) {
+        plugin.debugSay(getClass().getSimpleName() + ": " + msg, observer);
     }
 
-    protected void fogOff() {
-        fogged = false;
-        Fog.off(plugin, target);
+    /** Spawns the ghost and tells the admin if the model failed to attach (that's an invisible ghost). */
+    protected Husk spawnGhost(Location loc) {
+        Husk h = Util.spawnGhost(plugin, target, loc);
+        if (!Models.has(h)) say("The model did NOT attach, so the ghost is invisible. See the console for the reason.");
+        return h;
     }
 
     void cleanup() {
@@ -44,6 +50,5 @@ public abstract class Behavior {
             Models.forget(mob);
             mob.remove();
         }
-        if (fogged) fogOff();
     }
 }

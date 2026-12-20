@@ -9,7 +9,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
 
 public class GhostListener implements Listener {
@@ -43,11 +42,7 @@ public class GhostListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
+        plugin.debugAdmins().remove(e.getPlayer().getUniqueId());
         plugin.stopTarget(e.getPlayer().getUniqueId(), false);   // stays on the saved list
-    }
-
-    @EventHandler
-    public void onChunkLoad(ChunkLoadEvent e) {
-        plugin.sweepChunk(e.getChunk());   // signs left behind by a crash
     }
 }

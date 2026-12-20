@@ -2,6 +2,7 @@ package com.example.stalker;
 
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
+import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -11,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class Util {
@@ -40,6 +42,24 @@ public final class Util {
         return null;
     }
 
+    /** Ground level at x/z regardless of height (for far away outdoor spots on hills). */
+    public static Location surface(Location l) {
+        World w = l.getWorld();
+        if (w == null || !w.isChunkLoaded(l.getBlockX() >> 4, l.getBlockZ() >> 4)) return null;
+        Block top = w.getHighestBlockAt(l.getBlockX(), l.getBlockZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        Block above = top.getRelative(0, 1, 0);
+        if (top.getType().isSolid() && above.isPassable() && !above.isLiquid()
+                && above.getRelative(0, 1, 0).isPassable()) {
+            return top.getLocation().add(0.5, 1, 0.5);
+        }
+        return null;
+    }
+
+    public static boolean isUnderground(Player p) {
+        Location l = p.getLocation();
+        return l.getBlock().getLightFromSky() <= 2 && l.getY() < l.getWorld().getHighestBlockYAt(l) - 2;
+    }
+
     /** True if a block sits between the player's eyes and this spot. */
     public static boolean hidden(Player p, Location spot) {
         Location eye = p.getEyeLocation();
@@ -49,30 +69,58 @@ public final class Util {
         return p.getWorld().rayTraceBlocks(eye, dir.normalize(), d, FluidCollisionMode.NEVER, true) != null;
     }
 
-    /** A spot out of the player's sight, near `origin`, at least 6 blocks from the player. */
-    public static Location findCover(Player p, Location origin, int r) {
-        var rnd = ThreadLocalRandom.current();
-        for (int i = 0; i < 40; i++) {
-            Location c = standable(origin.clone().add(rnd.nextInt(-r, r + 1), 0, rnd.nextInt(-r, r + 1)));
-            if (c != null && c.getWorld() == p.getWorld() && hidden(p, c)
-                    && c.distanceSquared(p.getLocation()) > 36) return c;
+    /** True if no nearby player could currently see this spot. */
+    public static boolean unseenByAll(Location spot) {
+        for (Player p : spot.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(spot) > 64 * 64) continue;
+            if (angle(p, spot.clone().add(0, 0.5, 0)) < 75 && !hidden(p, spot)) return false;
         }
-        return null;
+        return true;
     }
 
-    /** A standable spot roughly in front of the player. */
+    /**
+     * A standable spot roughly in front of the player. If nothing fits it relaxes on its own:
+     * comes closer (down to ~10 blocks) and looks in a wider arc, so it works in forests and hills too.
+     */
     public static Location spotAhead(Player p, double min, double max, double spreadDeg, boolean mustBeVisible) {
         var rnd = ThreadLocalRandom.current();
         Location pl = p.getLocation();
-        for (int i = 0; i < 30; i++) {
-            double yaw = Math.toRadians(pl.getYaw() + rnd.nextDouble(-spreadDeg, spreadDeg));
+        boolean outdoors = !isUnderground(p);
+        double floor = Math.min(10, max);
+        for (int i = 0; i < 60; i++) {
+            double t = i / 59.0;
+            double hi = max - t * (max - floor);
+            double lo = Math.min(min, hi);
+            double spread = spreadDeg + t * (100 - spreadDeg);
+            double yaw = Math.toRadians(pl.getYaw() + rnd.nextDouble(-spread, spread));
             Vector dir = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
-            Location spot = standable(pl.clone().add(dir.multiply(min + rnd.nextDouble() * (max - min))));
+            Location probe = pl.clone().add(dir.multiply(lo + rnd.nextDouble() * (hi - lo)));
+            Location spot = standable(probe);
+            if (spot == null && outdoors) spot = surface(probe);
             if (spot == null) continue;
             if (mustBeVisible && hidden(p, spot)) continue;
             return spot;
         }
         return null;
+    }
+
+    /** "28 blocks away, ahead left, below you (x y z)". For test messages. */
+    public static String describe(Player p, Location loc) {
+        Location pl = p.getLocation();
+        double dist = loc.getWorld() == pl.getWorld() ? loc.distance(pl) : -1;
+        double yawTo = Math.toDegrees(Math.atan2(-(loc.getX() - pl.getX()), loc.getZ() - pl.getZ()));
+        double rel = ((yawTo - pl.getYaw()) % 360 + 540) % 360 - 180;   // positive = to the player's right
+        double a = Math.abs(rel);
+        String side = rel > 0 ? "right" : "left";
+        String dir = a < 25 ? "straight ahead"
+                : a < 70 ? "ahead " + side
+                : a < 110 ? "to your " + side
+                : a < 155 ? "behind " + side
+                : "directly behind you";
+        double dy = loc.getY() - pl.getY();
+        String vert = dy > 3 ? ", above you" : dy < -3 ? ", below you" : "";
+        return String.format("%d blocks away, %s%s (%d %d %d)",
+                Math.round(dist), dir, vert, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
     }
 
     /** Ghost with its model, visible only to `target`. */
@@ -99,6 +147,13 @@ public final class Util {
         });
         Bukkit.getMobGoals().removeAllGoals(h);   // no AI, we drive it ourselves
         target.showEntity(plugin, h);
+        if (plugin.debugging()) {                 // test mode: outline it and let the admins see it too
+            h.setGlowing(true);
+            for (UUID id : plugin.debugAdmins()) {
+                Player admin = Bukkit.getPlayer(id);
+                if (admin != null) admin.showEntity(plugin, h);
+            }
+        }
         return h;
     }
 }

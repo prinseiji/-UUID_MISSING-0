@@ -1,33 +1,51 @@
 # BetterModel model id = file name (without .bbmodel) in plugins/BetterModel/models/
 model: stalker
 
-# Animation names exactly as they appear in Blockbench
+# Animation names exactly as they appear in Blockbench (case sensitive)
 animations:
   run: RUN
   idle: STANDING_STILL
 
-fog:
-  chunks: 3            # how close the fog pulls in. 3 = thick, 4 = subtle, 0 = no fog
+# NOTE: this plugin does not touch fog, brightness, FOV or view distance. Nothing here flashes the screen.
 
 # Auto mode (/stalk start <player>)
 director:
   first-delay-seconds: 20
   cooldown-min-seconds: 60
   cooldown-max-seconds: 180
-  pool: [watcher, cave]          # behaviors auto mode may pick (watcher, cave, sign)
+  # Relative chance of each behavior (watcher, runner, prop). 0 = never.
+  weights:
+    watcher: 3
+    runner: 2
+    prop: 2
+  # Underground the runner is likelier and the watcher rarer, but both can happen anywhere.
+  underground-runner-multiplier: 4
+  underground-watcher-multiplier: 0.3
 
 watcher:
-  min-distance: 34
-  max-distance: 42
+  max-distance: 34       # it tries this far first, then comes closer until it finds a spot you could see
+  min-distance: 16
   give-up-seconds: 25
+  prop-chance-after-spotted: 0.5   # chance something gets left where it stood, once you look away
 
-sign:
-  chance-after-spotted: 0.6      # chance a spotted watcher goes on to leave a sign
-  give-up-seconds: 150           # if the sign is never read, vanish after this long
-  keep-after-read-seconds: 300   # how long the sign stays once read
-  # Signs are used in order, per player. The last one repeats forever.
-  messages:
-    - "You see me."
-    - "No one will believe you."
-    - "You won't be alone anymore."
-    - "You will keep seeing me, yes?"
+runner:
+  min-path: 10           # it starts at least this many blocks of walking away
+  max-path: 24
+  speed: 2.0             # 1.0 = normal mob walking speed
+
+# "Props" are left behind while nobody is looking, and they STAY until you run /stalk cleanup.
+props:
+  pool: [sign, jukebox]
+  min-distance: 6        # when placed near the player rather than at a spot
+  max-distance: 14
+  wait-seconds: 120      # waits this long for a moment when nobody is looking at the spot
+  sign:
+    # Used in order, per player. The last one repeats forever.
+    messages:
+      - "You see me."
+      - "No one will believe you."
+      - "You won't be alone anymore."
+      - "You will keep seeing me, yes?"
+  jukebox:
+    disc: MUSIC_DISC_11
+    play: true           # start the disc playing as soon as it appears

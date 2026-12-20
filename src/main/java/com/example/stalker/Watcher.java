@@ -3,7 +3,7 @@ package com.example.stalker;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
-/** Appears far away in fog, barely visible. Vanishes when the screen leaves it. Spotted = fog clears. */
+/** Appears far away, barely visible. Vanishes when the screen leaves it, or when it's looked at directly. */
 public class Watcher extends Behavior {
     boolean spotted;
     Location lastLoc;
@@ -15,14 +15,14 @@ public class Watcher extends Behavior {
     boolean start() {
         var cfg = plugin.getConfig();
         Location spot = Util.spotAhead(target,
-                cfg.getDouble("watcher.min-distance", 34), cfg.getDouble("watcher.max-distance", 42), 30, true);
+                cfg.getDouble("watcher.min-distance", 16), cfg.getDouble("watcher.max-distance", 34), 40, true);
         if (spot == null) {
-            why = "No open line of sight ~40 blocks ahead of that player (trees, hills and caves block it).";
+            why = "Couldn't find open ground you could see, even close up. Try somewhere more open.";
             return false;
         }
         lastLoc = spot;
-        mob = Util.spawnGhost(plugin, target, spot);
-        fogOn();
+        mob = spawnGhost(spot);
+        say("standing " + Util.describe(target, spot) + ". Look straight at it for half a second to make it vanish; look away and it vanishes too.");
         return true;
     }
 
@@ -36,14 +36,21 @@ public class Watcher extends Behavior {
         if (angle < 8 && los) {
             if (++seen > 10) {          // looked straight at it for ~0.5s
                 spotted = true;
-                fogOff();
+                say("spotted. Gone.");
                 return true;
             }
         } else {
             seen = 0;
         }
 
-        if (ticks > 40 && angle > 55) return true;   // screen left it, gone
-        return ticks > 20 * plugin.getConfig().getInt("watcher.give-up-seconds", 25);
+        if (ticks > 40 && angle > 55) {
+            say("you looked away. Gone.");
+            return true;
+        }
+        if (ticks > 20 * plugin.getConfig().getInt("watcher.give-up-seconds", 25)) {
+            say("never noticed. Gone.");
+            return true;
+        }
+        return false;
     }
 }

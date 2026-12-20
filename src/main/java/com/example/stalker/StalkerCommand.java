@@ -33,6 +33,9 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
             case "stop" -> stop(sender, args);
             case "trigger" -> trigger(sender, args);
             case "list" -> list(sender);
+            case "debug" -> debug(sender);
+            case "props" -> plugin.props().list(sender);
+            case "cleanup" -> say(sender, "Removed " + plugin.props().cleanup() + " prop(s).");
             case "reload" -> {
                 plugin.reloadConfig();
                 say(sender, "Config reloaded. (Changed the model file? Run /bettermodel reload too.)");
@@ -48,8 +51,19 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
     private void help(CommandSender s) {
         say(s, "/stalk start <player>                 auto mode: random visits on a timer");
         say(s, "/stalk stop <player|all>              stop and forget");
-        say(s, "/stalk trigger <" + String.join("|", Director.TYPES) + "> <player>   run one behavior now (testing)");
+        say(s, "/stalk trigger <" + String.join("|", Director.TYPES) + "> <player>");
+        say(s, "     run one behavior now. 'showcase' just shows the model so you can check it works.");
+        say(s, "/stalk debug                          test mode: outlines the ghost and explains what it's doing");
+        say(s, "/stalk props   /stalk cleanup         list / remove every sign and jukebox it left behind");
         say(s, "/stalk list    /stalk reload");
+    }
+
+    private void debug(CommandSender s) {
+        if (!(s instanceof Player p)) { bad(s, "Only players can use test mode."); return; }
+        boolean on = plugin.toggleDebug(p);
+        say(s, on
+                ? "Test mode ON. Ghosts get a glowing outline (the target sees it too) and you'll get play-by-play messages."
+                : "Test mode OFF.");
     }
 
     private void start(CommandSender s, String[] a) {
@@ -81,8 +95,9 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
         }
         Player t = Bukkit.getPlayerExact(a[2]);
         if (t == null) { bad(s, a[2] + " isn't online."); return; }
-        String err = plugin.trigger(t, a[1]);
-        if (err == null) say(s, "Triggered " + a[1].toLowerCase(Locale.ROOT) + " for " + t.getName() + ".");
+        UUID observer = s instanceof Player p ? p.getUniqueId() : null;
+        String err = plugin.trigger(t, a[1], observer);
+        if (err == null) say(s, "Started " + a[1].toLowerCase(Locale.ROOT) + " for " + t.getName() + ".");
         else bad(s, "Couldn't start: " + err);
     }
 
@@ -110,7 +125,7 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         String cur = args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            out.addAll(List.of("start", "stop", "trigger", "list", "reload"));
+            out.addAll(List.of("start", "stop", "trigger", "list", "debug", "props", "cleanup", "reload"));
             out.addAll(online());
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
