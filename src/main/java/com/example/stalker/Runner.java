@@ -148,6 +148,12 @@ public class Runner extends Behavior {
 
         advance();
 
+        // Gone shortly after it has passed through you: not before it reaches you, not after it runs on.
+        if (passing && pos.distanceSquared(pl) > sq(plugin.getConfig().getDouble("runner.vanish-distance", 4))) {
+            say("passed through you. Gone.");
+            return true;
+        }
+
         if (route.isEmpty()) return ++endTicks > 6;   // ran out of floor: gone a moment later
         if (ticks > 20 * 10) {
             say("timed out.");
@@ -155,6 +161,8 @@ public class Runner extends Behavior {
         }
         return false;
     }
+
+    private static double sq(double v) { return v * v; }
 
     /** Moves the ghost `step` blocks along the route, facing the way it's going. */
     private void advance() {
