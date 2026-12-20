@@ -1,0 +1,10 @@
+{
+  "spotted": {
+    "sounds": [
+      "stalker:spotted/cave1",
+      "stalker:spotted/cave14",
+      "stalker:spotted/cave19",
+      "stalker:spotted/cave2_low"
+    ]
+  }
+}
