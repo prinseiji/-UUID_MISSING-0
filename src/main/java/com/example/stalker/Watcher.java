@@ -14,15 +14,21 @@ public class Watcher extends Behavior {
     @Override
     boolean start() {
         var cfg = plugin.getConfig();
-        Location spot = Util.spotAhead(target,
-                cfg.getDouble("watcher.min-distance", 16), cfg.getDouble("watcher.max-distance", 34), 40, true);
+        double min = cfg.getDouble("watcher.min-distance", 16);
+        double max = cfg.getDouble("watcher.max-distance", 34);
+        Location spot = Util.peekSpot(target, min, max, 40);   // beside a block, only part of it showing
+        boolean peeking = spot != null;
+        if (spot == null) spot = Util.spotAhead(target, min, max, 40, true);
         if (spot == null) {
             why = "Couldn't find open ground you could see, even close up. Try somewhere more open.";
             return false;
         }
         lastLoc = spot;
         mob = spawnGhost(spot);
-        say("standing " + Util.describe(target, spot) + ". Look straight at it for half a second to make it vanish; look away and it vanishes too.");
+        Models.play(mob, plugin.getConfig().getString("animations.watch", plugin.idleAnim()));
+        say("standing " + Util.describe(target, spot)
+                + (peeking ? ", peeking out from behind a block" : ", in the open (nothing nearby to hide behind)")
+                + ". Put your crosshair on it and it vanishes with a sound; look away and it vanishes silently.");
         return true;
     }
 
@@ -31,12 +37,13 @@ public class Watcher extends Behavior {
         lastLoc = mob.getLocation();
         mob.lookAt(target);
         double angle = Util.angle(target, mob.getLocation().add(0, 1, 0));
-        boolean los = target.hasLineOfSight(mob);
 
-        if (angle < 8 && los) {
-            if (++seen > 10) {          // looked straight at it for ~0.5s
+        // "Spotted" = the crosshair is on it (a few ticks so a quick sweep across it doesn't count).
+        if (Util.crosshairOn(target, mob, plugin.getConfig().getDouble("watcher.hover-leniency", 0.4))) {
+            if (++seen >= plugin.getConfig().getInt("watcher.hover-ticks", 3)) {
                 spotted = true;
-                say("spotted. Gone.");
+                Sfx.spotted(plugin, target, mob.getEyeLocation());
+                say("crosshair on it. Gone.");
                 return true;
             }
         } else {

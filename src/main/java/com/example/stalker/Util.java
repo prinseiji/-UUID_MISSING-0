@@ -1,5 +1,6 @@
 package com.example.stalker;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.HeightMap;
@@ -7,9 +8,11 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import java.util.UUID;
@@ -104,6 +107,78 @@ public final class Util {
         return null;
     }
 
+    /**
+     * True if the player's crosshair is on this entity right now, with nothing solid in between.
+     * `leniency` fattens the target (in blocks) so a thin ghost far away is still hoverable.
+     */
+    public static boolean crosshairOn(Player p, Entity e, double leniency) {
+        Location eye = p.getEyeLocation();
+        double reach = eye.distance(e.getLocation()) + 2;
+        RayTraceResult hit = p.getWorld().rayTrace(eye, eye.getDirection(), reach,
+                FluidCollisionMode.NEVER, true, leniency, other -> other.equals(e));
+        return hit != null && e.equals(hit.getHitEntity());
+    }
+
+    /**
+     * How many of 9 points on a body standing at `spot` (3 across x 3 high) the player could see right now.
+     * 0 = fully hidden, 9 = fully in the open. Something in between means it's peeking out from behind a block.
+     */
+    public static int visibleSamples(Player p, Location spot) {
+        Location eye = p.getEyeLocation();
+        Vector across = spot.toVector().subtract(eye.toVector()).setY(0);
+        if (across.lengthSquared() < 0.01) return 9;
+        across.normalize();
+        Vector side = new Vector(-across.getZ(), 0, across.getX());
+        int seen = 0;
+        for (double dx : new double[]{-0.3, 0, 0.3}) {
+            for (double h : new double[]{0.3, 1.0, 1.7}) {
+                Location pt = spot.clone().add(side.clone().multiply(dx)).add(0, h, 0);
+                Vector dir = pt.toVector().subtract(eye.toVector());
+                double d = dir.length();
+                if (d < 0.5 || p.getWorld().rayTraceBlocks(eye, dir.normalize(), d, FluidCollisionMode.NEVER, true) == null) seen++;
+            }
+        }
+        return seen;
+    }
+
+    private static boolean besideObstacle(Location spot) {
+        World w = spot.getWorld();
+        int x = spot.getBlockX(), y = spot.getBlockY(), z = spot.getBlockZ();
+        int[][] around = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] o : around) {
+            if (w.getBlockAt(x + o[0], y, z + o[1]).getType().isSolid()
+                    && w.getBlockAt(x + o[0], y + 1, z + o[1]).getType().isSolid()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A spot beside a solid block (tree, wall, rock, cave corner) where only a sliver of a body would show
+     * from the player's eyes. Looks in front of the player, relaxing distance and angle if nothing fits.
+     * Null if nowhere works; callers then fall back to a plain visible spot.
+     */
+    public static Location peekSpot(Player p, double min, double max, double spreadDeg) {
+        var rnd = ThreadLocalRandom.current();
+        Location pl = p.getLocation();
+        boolean outdoors = !isUnderground(p);
+        double floor = Math.min(10, max);
+        for (int i = 0; i < 400; i++) {
+            double t = i / 399.0;
+            double hi = max - t * (max - floor);
+            double lo = Math.min(min, hi);
+            double spread = spreadDeg + t * (100 - spreadDeg);
+            double yaw = Math.toRadians(pl.getYaw() + rnd.nextDouble(-spread, spread));
+            Vector dir = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+            Location probe = pl.clone().add(dir.multiply(lo + rnd.nextDouble() * (hi - lo)));
+            Location spot = standable(probe);
+            if (spot == null && outdoors) spot = surface(probe);
+            if (spot == null || !besideObstacle(spot)) continue;
+            int vis = visibleSamples(p, spot);
+            if (vis >= 2 && vis <= 5) return spot;
+        }
+        return null;
+    }
+
     /** "28 blocks away, ahead left, below you (x y z)". For test messages. */
     public static String describe(Player p, Location loc) {
         Location pl = p.getLocation();
@@ -141,6 +216,8 @@ public final class Util {
             e.setPersistent(false);
             e.setCanPickupItems(false);
             e.setAdult();
+            e.customName(Component.text(plugin.getConfig().getString("ghost.name", "[UUID_MISSING]")));
+            e.setCustomNameVisible(plugin.getConfig().getBoolean("ghost.show-nametag", true));
             var dmg = e.getAttribute(Attribute.ATTACK_DAMAGE);
             if (dmg != null) dmg.setBaseValue(0);
             e.getPersistentDataContainer().set(plugin.ghostKey, PersistentDataType.BYTE, (byte) 1);

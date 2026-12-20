@@ -48,6 +48,7 @@ public class StalkerPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         for (UUID id : new ArrayList<>(directors.keySet())) stopTarget(id, false);
+        FakePlayer.closeAll();
         Models.closeAll();
     }
 

@@ -3,8 +3,17 @@ model: stalker
 
 # Animation names exactly as they appear in Blockbench (case sensitive)
 animations:
-  run: RUN
-  idle: STANDING_STILL
+  run: running_animation
+  idle: idle_standing_animation
+  watch: idle_standing_animation   # pose while it watches you. Try idle_sneak_animation for a peeking crouch.
+
+# The ghost poses as a player. All of this is only ever shown to the person being stalked.
+ghost:
+  name: "[UUID_MISSING]"
+  show-nametag: true         # player-style name above its head (vanilla name tags show through walls)
+  fake-join-message: true    # "[UUID_MISSING] joined the game" when it appears
+  fake-leave-message: true   # "... left the game" when it vanishes
+  fake-tab-entry: true       # also listed in the tab list. Needs the PacketEvents plugin installed.
 
 # NOTE: this plugin does not touch fog, brightness, FOV or view distance. Nothing here flashes the screen.
 
@@ -22,7 +31,20 @@ director:
   underground-runner-multiplier: 4
   underground-watcher-multiplier: 0.3
 
+# Heard only by the person being stalked.
+sounds:
+  spotted:
+    enabled: true
+    # "stalker:spotted" comes from Stalker-sounds-pack.zip (your four cave sounds, picked at random).
+    # No pack? Use a built-in one instead, e.g. "minecraft:ambient.cave".
+    key: "stalker:spotted"
+    volume: 1.0
+    pitch: 1.0
+    positional: true     # true = seems to come from where it stood, false = right in their ears
+
 watcher:
+  hover-leniency: 0.4    # how forgiving "crosshair on it" is, in blocks (it's thin and far away)
+  hover-ticks: 3         # crosshair must stay on it this many ticks (20 = 1 second)
   max-distance: 34       # it tries this far first, then comes closer until it finds a spot you could see
   min-distance: 16
   give-up-seconds: 25

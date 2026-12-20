@@ -4,12 +4,16 @@ A harmless ghost for one chosen player. It never damages anyone, and only the ta
 It does not touch fog, brightness, FOV or view distance, so nothing here flashes the screen.
 
 Behaviors
-- **watcher**: stands far away, barely visible. Vanishes when the screen leaves it or when it's looked at.
+- **watcher**: stands far away, peeking out from behind a block when there is one. Put your crosshair on it and
+  it vanishes with a sound; look away and it vanishes silently.
   Sometimes, once you look away, something is left where it stood.
 - **runner**: starts out of sight (behind blocks if there are any), sprints at you and runs straight through you.
   Likelier underground, but works anywhere there's floor.
 - **prop** (`sign` / `jukebox`): no ghost at all. When nobody is looking at the spot, a sign or a jukebox with
   disc 11 is simply there. They stay until `/stalk cleanup`.
+
+It poses as a player called `[UUID_MISSING]`: a player-style name tag, a "joined the game" message and a
+tab-list entry, all shown only to the person it's visiting (`ghost:` section of `config.yml`).
 
 ## Build (no tools needed on your PC)
 
@@ -29,8 +33,15 @@ Defaults are for Minecraft 26.1.x / Java 25. A 1.21.x setup is written in the co
 1. Install **BetterModel** on the server.
 2. Convert your model to **Generic Model** in Blockbench, set `STANDING_STILL` to Loop, and save it as
    `plugins/BetterModel/models/stalker.bbmodel`. Run `/bettermodel reload`.
-3. Make sure players receive BetterModel's generated resource pack.
-4. Put `Stalker.jar` in `plugins/`. **If you had an older version, delete `plugins/Stalker/config.yml`
+3. Make sure players receive BetterModel's generated resource pack. If the ghost looks like pink and black
+   checkerboard cubes, the client doesn't have the pack. Quick test: put BetterModel's generated zip in your
+   `.minecraft/resourcepacks` folder and enable it.
+4. Sounds: load `Stalker-sounds-pack.zip` as a resource pack (or copy its `assets/stalker` folder into the pack you
+   already send). No pack? Set `sounds.spotted.key` to a built-in like `minecraft:ambient.cave`.
+   Animation names in `config.yml` (`animations:`) must match your model exactly.
+5. Optional, for the fake tab-list entry: install the **PacketEvents** plugin (Modrinth, the Spigot/Paper
+   version). Without it everything else still works.
+6. Put `Stalker.jar` in `plugins/`. **If you had an older version, delete `plugins/Stalker/config.yml`
    first** so the new defaults get written.
 
 ## Testing, step by step

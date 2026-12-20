@@ -11,6 +11,8 @@ public abstract class Behavior {
     protected final Player target;
     protected Husk mob;
     protected int ticks;
+    private boolean announced;
+
     /** Who ran /stalk trigger. They get progress messages for this run. */
     protected UUID observer;
     /** Shown to the admin when start() returns false. */
@@ -41,14 +43,26 @@ public abstract class Behavior {
     /** Spawns the ghost and tells the admin if the model failed to attach (that's an invisible ghost). */
     protected Husk spawnGhost(Location loc) {
         Husk h = Util.spawnGhost(plugin, target, loc);
+        announce();
         if (!Models.has(h)) say("The model did NOT attach, so the ghost is invisible. See the console for the reason.");
         return h;
+    }
+
+    /** "[UUID_MISSING] joined the game" + tab entry, for the target only. Once per behavior. */
+    protected void announce() {
+        if (announced) return;
+        announced = true;
+        FakePlayer.join(plugin, target);
     }
 
     void cleanup() {
         if (mob != null) {
             Models.forget(mob);
             mob.remove();
+        }
+        if (announced) {
+            announced = false;
+            FakePlayer.leave(plugin, target);
         }
     }
 }

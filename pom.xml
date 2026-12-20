@@ -23,6 +23,7 @@
     <java.version>25</java.version>
 
     <bettermodel.version>3.3.0</bettermodel.version>
+    <packetevents.version>2.12.1</packetevents.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
 
@@ -30,6 +31,10 @@
     <repository>
       <id>papermc</id>
       <url>https://repo.papermc.io/repository/maven-public/</url>
+    </repository>
+    <repository>
+      <id>codemc-releases</id>
+      <url>https://repo.codemc.io/repository/maven-releases/</url>
     </repository>
   </repositories>
 
@@ -44,6 +49,13 @@
       <groupId>io.github.toxicity188</groupId>
       <artifactId>bettermodel-bukkit-api</artifactId>
       <version>${bettermodel.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- only used for the fake tab-list entry; the plugin works without it installed -->
+    <dependency>
+      <groupId>com.github.retrooper</groupId>
+      <artifactId>packetevents-spigot</artifactId>
+      <version>${packetevents.version}</version>
       <scope>provided</scope>
     </dependency>
   </dependencies>
