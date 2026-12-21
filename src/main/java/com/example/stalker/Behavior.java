@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 
 import java.util.UUID;
 
@@ -65,6 +66,18 @@ public abstract class Behavior {
         mob.teleport(l);
         mob.setBodyYaw(l.getYaw());   // a mob moved by hand doesn't turn its body on its own
         if (nameTag != null) nameTag.teleport(l.clone().add(0, plugin.getConfig().getDouble("ghost.nametag-height", 2.3), 0));
+    }
+
+    /**
+     * Turns a standing ghost to face the target. Goes through place(), so the model-orientation correction
+     * (ghost.yaw-offset, /stalk yaw) applies, and the body turns with it.
+     */
+    protected void faceTarget() {
+        Location l = mob.getLocation();
+        Vector v = target.getLocation().toVector().subtract(l.toVector()).setY(0);
+        if (v.lengthSquared() < 1.0E-4) return;
+        l.setDirection(v);
+        place(l);
     }
 
     void cleanup() {

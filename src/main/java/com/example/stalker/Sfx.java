@@ -10,6 +10,22 @@ import org.bukkit.entity.Player;
 public final class Sfx {
     private Sfx() {}
 
+    /** A quiet sound now and then while a watcher stands there. Follows the player. */
+    public static void watching(StalkerPlugin plugin, Player target) {
+        var cfg = plugin.getConfig();
+        if (!cfg.getBoolean("sounds.watching.enabled", true)) return;
+        try {
+            Sound sound = Sound.sound(
+                    Key.key(cfg.getString("sounds.watching.key", "minecraft:entity.warden.heartbeat")),
+                    Sound.Source.HOSTILE,
+                    (float) cfg.getDouble("sounds.watching.volume", 0.4),
+                    (float) cfg.getDouble("sounds.watching.pitch", 1.0));
+            target.playSound(sound, Sound.Emitter.self());
+        } catch (Exception e) {
+            plugin.getLogger().warning("Bad sound key in config (sounds.watching.key): " + e.getMessage());
+        }
+    }
+
     /** The moment a watcher is spotted. */
     public static void spotted(StalkerPlugin plugin, Player target, Location at) {
         var cfg = plugin.getConfig();

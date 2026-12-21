@@ -10,8 +10,10 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Appears out of sight behind the player, then follows their trail a few blocks back and stares at their back.
- * If they turn around and see it, it vanishes with the sound. In "hit" mode it also punches them once first.
+ * Appears out of sight close behind the player, then stays behind them, staring at their back.
+ * If they turn around and see it, or back into it, it vanishes with the sound.
+ * "trail" mode follows where they've walked; "look" mode keeps re-aiming to whatever is behind them right now.
+ * In "hit" mode it also punches them once first.
  */
 public class BehindYou extends Behavior {
     private Location pos;                                    // exact position, driven by us
@@ -19,6 +21,9 @@ public class BehindYou extends Behavior {
     private double step;                                     // max blocks per tick
     private double dist;                                     // how far behind it stays
     private double seeAngle;
+    private double touch;
+    private int seeNeeded;
+    private boolean lookMode;
     private boolean hits;
     private boolean struck;
     private int hitAt = -1;
@@ -29,15 +34,22 @@ public class BehindYou extends Behavior {
     @Override
     boolean start() {
         var cfg = plugin.getConfig();
+        var rnd = ThreadLocalRandom.current();
         step = cfg.getDouble("behind.blocks-per-second", 8) / 20.0;
         dist = Math.max(2, cfg.getDouble("behind.distance", 3));
-        seeAngle = cfg.getDouble("behind.see-angle", 45);
+        seeAngle = cfg.getDouble("behind.see-angle", 60);
+        seeNeeded = Math.max(1, cfg.getInt("behind.see-ticks", 8));
+        touch = cfg.getDouble("behind.touch-distance", 0.8);
+
+        String follow = cfg.getString("behind.follow", "random").toLowerCase(Locale.ROOT);
+        lookMode = follow.equals("look") || (follow.equals("random") && rnd.nextBoolean());
 
         String mode = cfg.getString("behind.mode", "vanish").toLowerCase(Locale.ROOT);
-        hits = mode.equals("hit")
-                || (mode.equals("random") && ThreadLocalRandom.current().nextDouble() < cfg.getDouble("behind.hit-chance", 0.35));
+        hits = mode.equals("hit") || (mode.equals("random") && rnd.nextDouble() < cfg.getDouble("behind.hit-chance", 0.35));
 
-        Location spot = spotBehind(9);
+        double spawnMin = cfg.getDouble("behind.spawn-distance-min", 3);
+        double spawnMax = Math.max(spawnMin, cfg.getDouble("behind.spawn-distance-max", 6));
+        Location spot = spotBehind(spawnMin, spawnMax);
         if (spot == null) {
             why = "No open floor behind that player (a wall or a drop right behind them?).";
             return false;
@@ -46,17 +58,19 @@ public class BehindYou extends Behavior {
         mob = spawnGhost(pos);
         mob.setAI(false);          // we move it ourselves
         mob.setGravity(false);
-        say("appeared " + Util.describe(target, pos) + ". It will follow your trail about " + (int) dist
-                + " blocks back. Turn around to see it vanish" + (hits ? ". This one will also hit you once first." : "."));
+        faceTarget();
+        say("appeared " + Util.describe(target, pos) + ". It "
+                + (lookMode ? "stays directly behind wherever you look" : "follows your trail about " + (int) dist + " blocks back")
+                + ". Turn around to see it vanish" + (hits ? ". This one will also hit you once first." : "."));
         return true;
     }
 
     /** A standable spot behind the player where they can't see it. Tries closer if the first spots don't work. */
-    private Location spotBehind(double distance) {
+    private Location spotBehind(double min, double max) {
         var rnd = ThreadLocalRandom.current();
         Location pl = target.getLocation();
         for (int i = 0; i < 40; i++) {
-            double d = distance - (i / 39.0) * (distance - dist - 1);
+            double d = min + rnd.nextDouble() * (max - min) * (1 - i / 60.0);
             double yaw = Math.toRadians(pl.getYaw() + 180 + rnd.nextDouble(-45, 45));
             Vector dir = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
             Location spot = Util.standable(pl.clone().add(dir.multiply(d)));
@@ -71,10 +85,17 @@ public class BehindYou extends Behavior {
         Location pl = target.getLocation();
         recordTrail(pl);
 
-        // They turned around and can see it.
+        // They backed into it.
+        if (pos.distanceSquared(pl) < touch * touch) {
+            Sfx.spotted(plugin, target, mob.getEyeLocation());
+            say("you walked into it. Gone.");
+            return true;
+        }
+
+        // They turned around and can see it. Has to hold for a moment, so a flick past doesn't count.
         boolean inView = Util.angle(target, pos.clone().add(0, 1, 0)) < seeAngle && Util.visibleSamples(target, pos) > 0;
         if (inView) {
-            if (++seenTicks >= 2) {
+            if (++seenTicks >= seeNeeded) {
                 Sfx.spotted(plugin, target, mob.getEyeLocation());
                 say("you turned around and saw it. Gone.");
                 return true;
@@ -110,20 +131,31 @@ public class BehindYou extends Behavior {
         }
     }
 
-    /** Where it wants to be: on the player's trail `dist` blocks of walking behind them. */
+    /** Where it wants to be. */
     private Location goal(Location pl) {
-        double walked = 0;
-        Vector prev = pl.toVector();
-        for (Vector p : trail) {   // newest first
-            walked += prev.distance(p);
-            prev = p;
-            if (walked >= dist) {
-                Location g = new Location(pl.getWorld(), p.getX(), p.getY(), p.getZ());
-                Location floor = Util.standable(g);
-                return floor != null ? floor : g;
+        if (lookMode) {
+            // Directly behind wherever they're looking right now. Spin fast enough and you catch it.
+            Vector back = pl.getDirection().setY(0);
+            if (back.lengthSquared() > 1.0E-4) {
+                back.normalize().multiply(-dist);
+                Location g = Util.standable(pl.clone().add(back));
+                return g != null ? g : pos;
+            }
+        } else {
+            // On the player's trail, `dist` blocks of walking behind them.
+            double walked = 0;
+            Vector prev = pl.toVector();
+            for (Vector p : trail) {   // newest first
+                walked += prev.distance(p);
+                prev = p;
+                if (walked >= dist) {
+                    Location g = new Location(pl.getWorld(), p.getX(), p.getY(), p.getZ());
+                    Location floor = Util.standable(g);
+                    return floor != null ? floor : g;
+                }
             }
         }
-        // They've barely moved: just close in along the line it's already on.
+        // They've barely moved (or are looking straight up/down): close in along the line it's already on.
         Vector away = pos.toVector().subtract(pl.toVector()).setY(0);
         if (away.lengthSquared() < 0.01) away = new Vector(0, 0, 1);
         away.normalize().multiply(dist);
@@ -137,11 +169,11 @@ public class BehindYou extends Behavior {
         double len = to.length();
         double moved = 0;
         if (len > 0.15) {
-            moved = Math.min(step, len);
+            moved = Math.min(step * plugin.speedFactor(), len);
             pos.add(to.multiply(moved / len));
         }
         Models.play(mob, moved <= 0 ? plugin.idleAnim()
-                : moved * 20 > 5.0 ? plugin.runAnim()
+                : moved * 20 / plugin.speedFactor() > 5.0 ? plugin.runAnim()
                 : plugin.getConfig().getString("animations.walk", plugin.idleAnim()));
 
         if (moved > 0 || ticks % 4 == 0) {   // keep staring at them even while standing still
@@ -157,7 +189,7 @@ public class BehindYou extends Behavior {
         struck = true;
         Vector back = pos.toVector().subtract(pl.toVector()).setY(0);
         if (back.lengthSquared() > 0.01) {
-            Location close = Util.standable(pl.clone().add(back.normalize().multiply(1.1)));
+            Location close = Util.standable(pl.clone().add(back.normalize().multiply(1.2)));
             if (close != null) pos = close;
         }
         Location l = pos.clone();

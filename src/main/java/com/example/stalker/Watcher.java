@@ -3,6 +3,8 @@ package com.example.stalker;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 /** Appears far away, barely visible. Vanishes when the screen leaves it, or when it's looked at directly. */
 public class Watcher extends Behavior {
     boolean spotted;
@@ -25,6 +27,7 @@ public class Watcher extends Behavior {
         }
         lastLoc = spot;
         mob = spawnGhost(spot);
+        faceTarget();
         Models.play(mob, plugin.getConfig().getString("animations.watch", plugin.idleAnim()));
         say("standing " + Util.describe(target, spot)
                 + (peeking ? ", peeking out from behind a block" : ", in the open (nothing nearby to hide behind)")
@@ -35,7 +38,11 @@ public class Watcher extends Behavior {
     @Override
     boolean tick() {
         lastLoc = mob.getLocation();
-        mob.lookAt(target);
+        if (ticks % 4 == 0) faceTarget();
+        // a quiet sound now and then while it stands there
+        if (ticks % 25 == 0 && ThreadLocalRandom.current().nextDouble() < plugin.getConfig().getDouble("sounds.watching.chance", 0.3)) {
+            Sfx.watching(plugin, target);
+        }
         double tooClose = plugin.getConfig().getDouble("watcher.vanish-distance", 8);
         if (ticks > 10 && mob.getLocation().distanceSquared(target.getLocation()) < tooClose * tooClose) {
             spotted = true;   // counts as noticed, so something may still get left where it stood
@@ -60,7 +67,7 @@ public class Watcher extends Behavior {
             say("you looked away. Gone.");
             return true;
         }
-        if (ticks > 20 * plugin.getConfig().getInt("watcher.give-up-seconds", 25)) {
+        if (ticks > 20 * plugin.getConfig().getInt("watcher.give-up-seconds", 60)) {
             say("never noticed. Gone.");
             return true;
         }

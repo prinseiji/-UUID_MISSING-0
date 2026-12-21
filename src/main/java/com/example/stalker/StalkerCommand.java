@@ -34,6 +34,11 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
             case "trigger" -> trigger(sender, args);
             case "list" -> list(sender);
             case "debug" -> debug(sender);
+            case "yaw" -> yaw(sender, args);
+            case "freeze" -> say(sender, plugin.toggleFrozen()
+                    ? "Frozen: ghosts hold still and every timer pauses. Take your screenshot, then /stalk freeze again."
+                    : "Unfrozen.");
+            case "slow" -> slow(sender, args);
             case "props" -> plugin.props().list(sender);
             case "cleanup" -> say(sender, "Removed " + plugin.props().cleanup() + " prop(s).");
             case "reload" -> {
@@ -54,8 +59,43 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
         say(s, "/stalk trigger <" + String.join("|", Director.TYPES) + "> <player>");
         say(s, "     run one behavior now. 'showcase' just shows the model so you can check it works.");
         say(s, "/stalk debug                          test mode: outlines the ghost and explains what it's doing");
+        say(s, "/stalk yaw <degrees>                  fix a ghost that faces the wrong way (try 90, -90, 180). Saved.");
+        say(s, "/stalk freeze   /stalk slow [0.05-1]  hold everything still / slow motion, for screenshots");
         say(s, "/stalk props   /stalk cleanup         list / remove every sign and jukebox it left behind");
         say(s, "/stalk list    /stalk reload");
+    }
+
+    private void yaw(CommandSender s, String[] a) {
+        if (a.length < 2) {
+            say(s, "Facing correction is " + plugin.getConfig().getDouble("ghost.yaw-offset", 0) + " degrees. "
+                    + "Run /stalk trigger showcase <you>, then try /stalk yaw 90, -90, 180 or 0 until it faces you.");
+            return;
+        }
+        try {
+            double deg = Double.parseDouble(a[1]);
+            plugin.setYawOffset(deg);
+            say(s, "Facing correction set to " + deg + " degrees and saved. A ghost that's out updates right away.");
+        } catch (NumberFormatException e) {
+            bad(s, "Usage: /stalk yaw <degrees>, e.g. /stalk yaw 90");
+        }
+    }
+
+    private void slow(CommandSender s, String[] a) {
+        double f;
+        if (a.length >= 2) {
+            try {
+                f = Double.parseDouble(a[1]);
+            } catch (NumberFormatException e) {
+                bad(s, "Usage: /stalk slow [0.05-1]");
+                return;
+            }
+        } else {
+            f = plugin.speedFactor() < 1.0 ? 1.0 : 0.25;   // no number = toggle
+        }
+        plugin.setSpeedFactor(f);
+        say(s, plugin.speedFactor() < 1.0
+                ? "Slow motion on: runner and behind-you ghosts move at " + Math.round(plugin.speedFactor() * 100) + "% speed."
+                : "Normal speed.");
     }
 
     private void debug(CommandSender s) {
@@ -125,13 +165,15 @@ public class StalkerCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         String cur = args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            out.addAll(List.of("start", "stop", "trigger", "list", "debug", "props", "cleanup", "reload"));
+            out.addAll(List.of("start", "stop", "trigger", "list", "debug", "yaw", "freeze", "slow", "props", "cleanup", "reload"));
             out.addAll(online());
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "start" -> out.addAll(online());
                 case "stop" -> { out.add("all"); out.addAll(online()); }
                 case "trigger" -> out.addAll(Director.TYPES);
+                case "yaw" -> out.addAll(List.of("0", "90", "-90", "180"));
+                case "slow" -> out.addAll(List.of("0.25", "0.5", "1"));
                 default -> { }
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("trigger")) {

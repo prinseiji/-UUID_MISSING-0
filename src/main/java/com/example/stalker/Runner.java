@@ -155,7 +155,7 @@ public class Runner extends Behavior {
         }
 
         if (route.isEmpty()) return ++endTicks > 6;   // ran out of floor: gone a moment later
-        if (ticks > 20 * 10) {
+        if (ticks > 20 * 10 / plugin.speedFactor()) {
             say("timed out.");
             return true;
         }
@@ -166,7 +166,7 @@ public class Runner extends Behavior {
 
     /** Moves the ghost `step` blocks along the route, facing the way it's going. */
     private void advance() {
-        double left = step;
+        double left = step * plugin.speedFactor();
         Vector heading = null;
         while (left > 1.0E-6 && !route.isEmpty()) {
             Location wp = route.peekFirst();

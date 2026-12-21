@@ -44,14 +44,25 @@ sounds:
     # "stalker:spotted" comes from Stalker-sounds-pack.zip (your four cave sounds, picked at random).
     # No pack? Use a built-in one instead, e.g. "minecraft:ambient.cave".
     key: "stalker:spotted"
-    volume: 1.0
+    volume: 0.5          # the original mod plays its sound at 0.2-0.4, so 1.0 is loud
     pitch: 1.0
     positional: false    # false = follows the player, so it doesn't fade when they walk off (recommended)
                          # true = plays from the ghost's direction, but stays in that spot
     max-distance: 6      # (only when positional is true) never further than this from the player
 
-# "Behind you": follows your trail a few blocks back. Turn around and see it and it vanishes with the sound.
+  # A quiet sound now and then while a watcher stands there (a warden's heartbeat). Follows the player.
+  watching:
+    enabled: true
+    key: "minecraft:entity.warden.heartbeat"
+    volume: 0.4
+    pitch: 1.0
+    chance: 0.3          # checked about every 1.25 seconds
+
+# "Behind you": stays behind you. Turn around and see it (or back into it) and it vanishes with the sound.
 behind:
+  follow: random           # trail  = follows where you've walked, a few blocks back
+                           # look   = stays directly behind wherever you look; spin fast to catch it
+                           # random = either, each time
   mode: vanish             # vanish | hit | random
                            #   hit    = it also punches you once first (the normal red damage flash)
                            #   random = hits with the chance below
@@ -59,10 +70,17 @@ behind:
   hit-damage: 1.0          # half a heart. It can never take your last heart.
   hit-delay-min-seconds: 4 # after catching up, it waits this long...
   hit-delay-max-seconds: 10 # ...to this long before striking
+  spawn-distance-min: 3    # appears this far behind you (the original mod uses 2-6)
+  spawn-distance-max: 6
   distance: 3.0            # how far behind you it stays
-  see-angle: 45            # how far from the centre of your view still counts as "seen"
+  see-angle: 60            # how far from the centre of your view still counts as "seen"
+  see-ticks: 8             # ...and it has to stay in view this long (20 = 1 second)
+  touch-distance: 0.8      # back into it this closely and it vanishes too
   blocks-per-second: 8
   give-up-seconds: 45      # if you never turn around
+
+# /stalk trigger showcase lasts this long, so you have time to calibrate the facing (/stalk yaw)
+showcase-seconds: 30
 
 watcher:
   hover-leniency: 0.4    # how forgiving "crosshair on it" is, in blocks (it's thin and far away)
@@ -70,7 +88,7 @@ watcher:
   vanish-distance: 8     # it also vanishes if you walk this close to it
   max-distance: 34       # it tries this far first, then comes closer until it finds a spot you could see
   min-distance: 16
-  give-up-seconds: 25
+  give-up-seconds: 60
   prop-chance-after-spotted: 0.5   # chance something gets left where it stood, once you look away
 
 runner:

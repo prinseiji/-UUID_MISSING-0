@@ -10,7 +10,8 @@ Behaviors
 - **runner**: starts 8-18 blocks away out of sight (behind blocks if there are any), sprints at you and runs
   straight through you. It follows walkable floor directly instead of using the game's pathfinding, so it can't
   get stuck in holes or stall. Likelier underground, but works anywhere there's floor.
-- **behind**: appears out of sight behind you and follows your trail a few blocks back, staring. Turn around and
+- **behind**: appears 3-6 blocks behind you, out of sight, and stays behind you, staring. It either follows your
+  trail or stays directly behind wherever you look (`behind.follow`). Back into it or turn and see it and it vanishes. Turn around and
   see it and it vanishes with the sound. Optionally (`behind.mode: hit`) it punches you once first. It can never
   take your last heart.
 - **prop** (`sign` / `jukebox`): no ghost at all. When nobody is looking at the spot, a sign or a jukebox with
@@ -58,6 +59,13 @@ Defaults are for Minecraft 26.1.x / Java 25. A 1.21.x setup is written in the co
    If you can't see it here, the problem is the model or resource pack, not the behaviors.
 3. Then try `watcher`, `runner`, `sign`, `jukebox`. Each one tells you where things are and, if it can't start, why.
 
+## Fixing a ghost that faces the wrong way, and taking screenshots
+
+1. `/stalk trigger showcase <you>` puts a ghost in front of you for 30 seconds.
+2. If it isn't facing you, try `/stalk yaw 90`, then `-90`, `180`, `0` until it does. It saves, and every ghost uses it.
+3. `/stalk freeze` holds every ghost still and pauses all timers (run it again to resume). `/stalk slow` runs the
+   runner and behind-you ghosts at 25% speed (`/stalk slow 0.1` for slower, `/stalk slow 1` for normal).
+
 ## Commands (permission `stalker.admin`, op by default)
 
 | Command | What it does |
@@ -66,6 +74,7 @@ Defaults are for Minecraft 26.1.x / Java 25. A 1.21.x setup is written in the co
 | `/stalk stop <player\|all>` | Stop and forget. |
 | `/stalk trigger <watcher\|runner\|behind\|prop\|sign\|jukebox\|showcase> <player>` | Run one behavior now. |
 | `/stalk debug` | Toggle test mode for yourself. |
+| `/stalk yaw <degrees>` / `/stalk freeze` / `/stalk slow [factor]` | Facing fix / hold still / slow motion. |
 | `/stalk props` / `/stalk cleanup` | List / remove every sign and jukebox it left behind. |
 | `/stalk list` / `/stalk reload` | Status / reload `config.yml`. |
 | `/stalk <player>` | Shortcut for `start`. |

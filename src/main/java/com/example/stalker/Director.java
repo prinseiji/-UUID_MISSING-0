@@ -54,6 +54,7 @@ public class Director extends BukkitRunnable {
             return;
         }
 
+        if (plugin.frozen()) return;   // /stalk freeze: ghosts hold still and every timer pauses
         current.ticks++;
         boolean done;
         try {

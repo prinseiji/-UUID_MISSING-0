@@ -63,6 +63,21 @@ public class StalkerPlugin extends JavaPlugin {
     String idleAnim() { return getConfig().getString("animations.idle", "STANDING_STILL"); }
     Props props() { return props; }
 
+    // ---------------------------------------------------------------- test tools
+
+    private boolean frozen;
+    private double speedFactor = 1.0;
+
+    boolean frozen() { return frozen; }
+    boolean toggleFrozen() { frozen = !frozen; return frozen; }
+    double speedFactor() { return speedFactor; }
+    void setSpeedFactor(double f) { speedFactor = Math.max(0.05, Math.min(1.0, f)); }
+
+    void setYawOffset(double degrees) {
+        getConfig().set("ghost.yaw-offset", degrees);
+        saveConfig();
+    }
+
     // ---------------------------------------------------------------- deliberate hits
 
     void allowHit(UUID ghost) { allowedHits.add(ghost); }
