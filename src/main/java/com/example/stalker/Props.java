@@ -23,6 +23,7 @@ import org.bukkit.inventory.ItemStack;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -53,10 +54,16 @@ public final class Props {
             EAST, EAST_SOUTH_EAST, SOUTH_EAST, SOUTH_SOUTH_EAST};
 
     private static final List<String> DEFAULT_MESSAGES = List.of(
-            "You see me.",
-            "No one will believe you.",
-            "You won't be alone anymore.",
-            "You will keep seeing me, yes?");
+            "they took my skin.",
+            "check your tab list",
+            "im here",
+            "who are you looking at",
+            "i exist",
+            "its either me or you",
+            "can i take your place",
+            "give me back my skin",
+            "im stuck",
+            "please stay");
 
     private final StalkerPlugin plugin;
     private final File file;
@@ -115,9 +122,17 @@ public final class Props {
         rot.setRotation(faceToward(b.getLocation().add(0.5, 0, 0.5), target.getLocation()));
         b.setBlockData(rot, false);
 
-        List<String> messages = plugin.getConfig().getStringList("props.sign.messages");
+        var cfg = plugin.getConfig();
+        List<String> messages = cfg.getStringList("props.sign.messages");
         if (messages.isEmpty()) messages = DEFAULT_MESSAGES;
-        String message = messages.get(Math.min(plugin.nextSignIndex(target), messages.size() - 1));
+        int n = plugin.nextSignIndex(target);
+        String message = cfg.getString("props.sign.order", "sequence").equalsIgnoreCase("random")
+                ? messages.get(ThreadLocalRandom.current().nextInt(messages.size()))
+                : messages.get(Math.min(n, messages.size() - 1));
+        // players type in lowercase: "They took my skin." -> "they took my skin."
+        if (cfg.getBoolean("props.sign.lowercase-first-letter", true) && !message.isEmpty()) {
+            message = Character.toLowerCase(message.charAt(0)) + message.substring(1);
+        }
         List<String> lines = wrap(message, 14);
 
         Sign s = (Sign) b.getState();
@@ -154,19 +169,39 @@ public final class Props {
         return FACES[Math.floorMod((int) Math.round(yaw / 22.5), 16)];
     }
 
+    /** Splits text over as few sign lines as it fits on, and as evenly as possible. */
     private static List<String> wrap(String text, int max) {
-        List<String> out = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        for (String w : text.split(" ")) {
-            if (cur.length() > 0 && cur.length() + 1 + w.length() > max) {
-                out.add(cur.toString());
-                cur.setLength(0);
-            }
-            if (cur.length() > 0) cur.append(' ');
-            cur.append(w);
+        String[] words = text.trim().split("\\s+");
+        for (int lines = 1; lines <= 4; lines++) {
+            List<String> r = balanced(words, 0, lines, max);
+            if (r != null) return r;
         }
-        out.add(cur.toString());
-        return out;
+        return List.of(text);   // too long for a sign: it just gets cut off
+    }
+
+    private static List<String> balanced(String[] w, int from, int lines, int max) {
+        if (lines == 1) {
+            String line = String.join(" ", Arrays.copyOfRange(w, from, w.length));
+            return line.length() <= max ? List.of(line) : null;
+        }
+        List<String> best = null;
+        long bestScore = Long.MAX_VALUE;
+        for (int i = from; i <= w.length - lines; i++) {
+            String first = String.join(" ", Arrays.copyOfRange(w, from, i + 1));
+            if (first.length() > max) break;
+            List<String> rest = balanced(w, i + 1, lines - 1, max);
+            if (rest == null) continue;
+            List<String> all = new ArrayList<>();
+            all.add(first);
+            all.addAll(rest);
+            long score = 0;
+            for (String l : all) score += (long) (max - l.length()) * (max - l.length());
+            if (score < bestScore) {
+                bestScore = score;
+                best = all;
+            }
+        }
+        return best;
     }
 
     /** Removes every prop we placed (that still exists). Returns how many. */

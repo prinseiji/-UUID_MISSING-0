@@ -86,12 +86,20 @@ props:
   max-distance: 14
   wait-seconds: 120      # waits this long for a moment when nobody is looking at the spot
   sign:
-    # Used in order, per player. The last one repeats forever.
+    order: sequence      # sequence = each sign a player finds is the next line, the last one repeats forever
+                         # random   = any line, any time
+    lowercase-first-letter: true   # like a player typing: "They took my skin." becomes "they took my skin."
     messages:
-      - "You see me."
-      - "No one will believe you."
-      - "You won't be alone anymore."
-      - "You will keep seeing me, yes?"
+      - "they took my skin."
+      - "check your tab list"
+      - "im here"
+      - "who are you looking at"
+      - "i exist"
+      - "its either me or you"
+      - "can i take your place"
+      - "give me back my skin"
+      - "im stuck"
+      - "please stay"
   jukebox:
     disc: MUSIC_DISC_11
     play: true           # start the disc playing as soon as it appears
