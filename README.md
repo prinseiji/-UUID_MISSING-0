@@ -10,6 +10,9 @@ Behaviors
 - **runner**: starts 8-18 blocks away out of sight (behind blocks if there are any), sprints at you and runs
   straight through you. It follows walkable floor directly instead of using the game's pathfinding, so it can't
   get stuck in holes or stall. Likelier underground, but works anywhere there's floor.
+- **behind**: appears out of sight behind you and follows your trail a few blocks back, staring. Turn around and
+  see it and it vanishes with the sound. Optionally (`behind.mode: hit`) it punches you once first. It can never
+  take your last heart.
 - **prop** (`sign` / `jukebox`): no ghost at all. When nobody is looking at the spot, a sign or a jukebox with
   disc 11 is simply there. They stay until `/stalk cleanup`.
 
@@ -61,7 +64,7 @@ Defaults are for Minecraft 26.1.x / Java 25. A 1.21.x setup is written in the co
 |---|---|
 | `/stalk start <player>` | Auto mode: random visits on a timer. Remembered across restarts. |
 | `/stalk stop <player\|all>` | Stop and forget. |
-| `/stalk trigger <watcher\|runner\|prop\|sign\|jukebox\|showcase> <player>` | Run one behavior now. |
+| `/stalk trigger <watcher\|runner\|behind\|prop\|sign\|jukebox\|showcase> <player>` | Run one behavior now. |
 | `/stalk debug` | Toggle test mode for yourself. |
 | `/stalk props` / `/stalk cleanup` | List / remove every sign and jukebox it left behind. |
 | `/stalk list` / `/stalk reload` | Status / reload `config.yml`. |

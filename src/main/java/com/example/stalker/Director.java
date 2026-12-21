@@ -9,7 +9,7 @@ import java.util.logging.Level;
 /** One per targeted player. Picks a behavior, runs it, waits, repeats (in auto mode). */
 public class Director extends BukkitRunnable {
 
-    static final List<String> TYPES = List.of("watcher", "runner", "prop", "sign", "jukebox", "showcase");
+    static final List<String> TYPES = List.of("watcher", "runner", "behind", "prop", "sign", "jukebox", "showcase");
 
     final StalkerPlugin plugin;
     final Player target;
@@ -28,6 +28,7 @@ public class Director extends BukkitRunnable {
         return switch (type.toLowerCase(Locale.ROOT)) {
             case "watcher" -> new Watcher(pl, t);
             case "runner", "cave" -> new Runner(pl, t);
+            case "behind" -> new BehindYou(pl, t);
             case "prop" -> new Prop(pl, t, null, null);
             case "sign" -> new Prop(pl, t, "sign", null);
             case "jukebox" -> new Prop(pl, t, "jukebox", null);
@@ -112,6 +113,7 @@ public class Director extends BukkitRunnable {
         if (weights.isEmpty()) {
             weights.put("watcher", 3.0);
             weights.put("runner", 2.0);
+            weights.put("behind", 2.0);
             weights.put("prop", 2.0);
         }
         boolean under = Util.isUnderground(target);

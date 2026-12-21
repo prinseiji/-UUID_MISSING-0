@@ -60,7 +60,10 @@ public abstract class Behavior {
 
     /** Moves the ghost and its name tag together. */
     protected void place(Location l) {
+        l = l.clone();
+        l.setYaw(l.getYaw() + (float) plugin.getConfig().getDouble("ghost.yaw-offset", 0));
         mob.teleport(l);
+        mob.setBodyYaw(l.getYaw());   // a mob moved by hand doesn't turn its body on its own
         if (nameTag != null) nameTag.teleport(l.clone().add(0, plugin.getConfig().getDouble("ghost.nametag-height", 2.3), 0));
     }
 

@@ -23,7 +23,8 @@ public class GhostListener implements Listener {
     // It can never hurt anyone.
     @EventHandler
     public void onDamage(EntityDamageByEntityEvent e) {
-        if (isGhost(e.getDamager())) e.setCancelled(true);
+        // Only the "behind you" behavior can hit, once, and only while it has switched this on for itself.
+        if (isGhost(e.getDamager()) && !plugin.hitAllowed(e.getDamager().getUniqueId())) e.setCancelled(true);
     }
 
     @EventHandler

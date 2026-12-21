@@ -5,6 +5,8 @@ model: stalker
 animations:
   run: running_animation
   idle: idle_standing_animation
+  walk: walking_animation          # used by the "behind you" ghost while it follows
+  attack: ""                       # optional: one of your model's animations to play when it hits. Empty = none
   watch: idle_standing_animation   # pose while it watches you. Try idle_sneak_animation for a peeking crouch.
 
 # The ghost poses as a player. All of this is only ever shown to the person being stalked.
@@ -16,6 +18,7 @@ ghost:
   fake-join-message: true    # "[UUID_MISSING] joined the game" when it appears
   fake-leave-message: true   # "... left the game" when it vanishes
   fake-tab-entry: true       # also listed in the tab list. Needs the PacketEvents plugin installed.
+  yaw-offset: 0              # if the model faces sideways, turn it here (degrees, try 90 or -90)
 
 # NOTE: this plugin does not touch fog, brightness, FOV or view distance. Nothing here flashes the screen.
 
@@ -28,6 +31,7 @@ director:
   weights:
     watcher: 3
     runner: 2
+    behind: 2
     prop: 2
   # Underground the runner is likelier and the watcher rarer, but both can happen anywhere.
   underground-runner-multiplier: 4
@@ -42,8 +46,23 @@ sounds:
     key: "stalker:spotted"
     volume: 1.0
     pitch: 1.0
-    positional: true     # true = from the ghost's direction, false = right in their ears
-    max-distance: 6      # ...but never further than this from the player, or it would be too quiet to hear
+    positional: false    # false = follows the player, so it doesn't fade when they walk off (recommended)
+                         # true = plays from the ghost's direction, but stays in that spot
+    max-distance: 6      # (only when positional is true) never further than this from the player
+
+# "Behind you": follows your trail a few blocks back. Turn around and see it and it vanishes with the sound.
+behind:
+  mode: vanish             # vanish | hit | random
+                           #   hit    = it also punches you once first (the normal red damage flash)
+                           #   random = hits with the chance below
+  hit-chance: 0.35
+  hit-damage: 1.0          # half a heart. It can never take your last heart.
+  hit-delay-min-seconds: 4 # after catching up, it waits this long...
+  hit-delay-max-seconds: 10 # ...to this long before striking
+  distance: 3.0            # how far behind you it stays
+  see-angle: 45            # how far from the centre of your view still counts as "seen"
+  blocks-per-second: 8
+  give-up-seconds: 45      # if you never turn around
 
 watcher:
   hover-leniency: 0.4    # how forgiving "crosshair on it" is, in blocks (it's thin and far away)

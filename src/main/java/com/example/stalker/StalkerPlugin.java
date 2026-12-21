@@ -23,6 +23,7 @@ public class StalkerPlugin extends JavaPlugin {
     private final Set<UUID> debugAdmins = new HashSet<>();
     private File targetsFile;
     private Props props;
+    private final Set<UUID> allowedHits = new HashSet<>();
 
     @Override
     public void onEnable() {
@@ -61,6 +62,12 @@ public class StalkerPlugin extends JavaPlugin {
     String runAnim()  { return getConfig().getString("animations.run", "RUN"); }
     String idleAnim() { return getConfig().getString("animations.idle", "STANDING_STILL"); }
     Props props() { return props; }
+
+    // ---------------------------------------------------------------- deliberate hits
+
+    void allowHit(UUID ghost) { allowedHits.add(ghost); }
+    void clearHit(UUID ghost) { allowedHits.remove(ghost); }
+    boolean hitAllowed(UUID ghost) { return allowedHits.contains(ghost); }
 
     // ---------------------------------------------------------------- test mode
 
